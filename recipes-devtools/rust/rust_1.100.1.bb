@@ -153,6 +153,10 @@ python do_configure() {
     config.set("rust", "llvm-tools", e(False))
     config.set("rust", "channel", e(d.expand("${RUST_CHANNEL}")))
 
+    # Bootstrap denies warnings by default (CARGO_BUILD_WARNINGS=deny); the
+    # cross-built rustc-main trips an unfulfilled #![expect] lint otherwise.
+    config.set("rust", "deny-warnings", e(False))
+
     # Whether or not to optimize the compiler and standard library
     config.set("rust", "optimize", e(True))
 
