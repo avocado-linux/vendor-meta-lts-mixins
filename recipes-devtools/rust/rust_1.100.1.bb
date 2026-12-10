@@ -118,7 +118,22 @@ python do_configure() {
     if build_section != host_section:
         config.add_section(build_section)
 
-        config.set(build_section, "llvm-config", e(llvm_config_build))
+        # Since Rust 1.99 the bootstrap exports LLVM_CONFIG to every rustc_llvm
+        # build from this (build triple) section; 1.98 used the section of the
+        # target being built. When host != build, the stage1 compiler (TARGET
+        # is the build triple) needs the native LLVM libs and the stage2
+        # compiler (TARGET is the host triple) needs the sysroot ones, so pick
+        # between the two llvm-config copies by the TARGET cargo exports to
+        # build scripts.
+        llvm_config_by_target = d.expand("${WORKDIR}/llvm-config-by-target")
+        with open(llvm_config_by_target, "w") as f:
+            f.write('#!/bin/sh\n'
+                    'case "$TARGET" in\n'
+                    '%s) exec "%s" "$@" ;;\n'
+                    '*) exec "%s" "$@" ;;\n'
+                    'esac\n' % (d.getVar('RUST_HOST_SYS'), llvm_config_target, llvm_config_build))
+        os.chmod(llvm_config_by_target, 0o755)
+        config.set(build_section, "llvm-config", e(llvm_config_by_target))
 
         config.set(build_section, "cxx", e(d.expand("${RUST_BUILD_CXX}")))
         config.set(build_section, "cc", e(d.expand("${RUST_BUILD_CC}")))
